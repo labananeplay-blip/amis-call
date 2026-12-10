@@ -1,0 +1,8 @@
+{
+	"appId": "com.amiscall.app",
+	"appName": "Amis Call",
+	"webDir": "www",
+	"android": {
+		"allowMixedContent": false
+	}
+}

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Amis Call – appels, vidéo et messages entre amis</title>
+<meta name="claude:search" content="Prototype d’application de messagerie et d’appels entre amis : code ami et QR code à scanner, appels audio et vidéo réservés aux amis, messages texte avec emojis et messages vocaux, notifications de messages non lus. Interface mobile bleu et vert avec onglets Amis, Ajouter et Profil.">
+<script src="lib/qrcode.js"></script>
+<script src="lib/jsQR.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);--bg:#f4f7fb;--card:#fff;--text:#16202e;--sub:#68768a;--pri:#1f7aec;--ok:#1fa764;--bad:#e5484d;--line:#e2e8f0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e131b;--card:#18202c;--text:#eaf0f8;--sub:#93a1b5;--line:#263142}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+#main{padding:16px 14px 100px;max-width:480px;margin:0 auto}
+h1{font-size:1.4rem;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:8px}
+.av{position:relative;width:44px;height:44px;border-radius:50%;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.av i{position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:var(--ok);border:2px solid var(--card)}
+.grow{flex:1;min-width:0}.nm{font-weight:600}.sm{color:var(--sub);font-size:.8rem}
+.pv{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd{background:var(--bad);color:#fff;border-radius:10px;padding:1px 7px;font-size:.75rem}
+button{font:inherit;border:0;border-radius:12px;padding:10px 14px;background:var(--pri);color:#fff;font-weight:600;cursor:pointer}
+button.g{background:var(--ok)}button.r{background:var(--bad)}button.l{background:var(--line);color:var(--text)}
+button.ic{width:42px;height:42px;padding:0;border-radius:50%;font-size:1.1rem;flex:none}
+input{font:inherit;width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);margin:4px 0}
+.code{font-size:1.9rem;letter-spacing:5px;font-weight:800;text-align:center;margin:6px 0}
+.qr{display:block;margin:8px auto;border-radius:12px;background:#fff;padding:8px;width:200px;height:200px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;color:var(--sub);border-radius:0;padding:14px 4px}
+nav button.on{color:var(--pri)}
+#vid{display:none;width:100%;border-radius:14px;margin:8px 0;background:#000}
+.msg{margin:8px 0;display:flex}.msg.out{justify-content:flex-end}
+.msg>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;max-width:85%}
+.msg.out>div{background:var(--pri);border-color:var(--pri);color:#fff}.msg.out .sm{color:#dbe8ff}
+.tx{white-space:pre-wrap;word-break:break-word}
+.dl{cursor:pointer;opacity:.6;margin-left:4px}
+.sys{text-align:center;color:var(--sub);font-size:.8rem;margin:10px 0}
+audio{height:36px;max-width:230px}
+#tin{flex:1;min-width:0;margin:0}
+#rec.on{background:var(--bad);animation:pl 1s infinite}
+@keyframes pl{50%{transform:scale(1.1)}}
+.emo{display:none;grid-template-columns:repeat(8,1fr);gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;margin-top:10px;font-size:1.5rem;text-align:center}
+.emo span{cursor:pointer}
+#call{position:fixed;inset:0;background:linear-gradient(#12315f,#0b1e3a);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:20}
+#call.on{display:flex}#call .av{width:110px;height:110px;font-size:2.6rem}
+#lv{position:absolute;right:14px;top:calc(env(safe-area-inset-top,0px) + 14px);width:110px;height:150px;object-fit:cover;border-radius:14px;background:#000;transform:scaleX(-1);border:2px solid #fff}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;display:none;z-index:30;max-width:90%}
+#intro{position:fixed;inset:0;z-index:40;background:linear-gradient(160deg,#12315f,#1f7aec 60%,#1fa764);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}
+#intro.on{display:flex}
+#intro .sc{animation:fin .6s}
+#intro .big{font-size:5.5rem;animation:bob 1.6s infinite}
+#intro h2{font-size:1.7rem;margin:16px 0 8px}
+#intro p{font-size:1.05rem;opacity:.92;max-width:300px;margin:0 auto;line-height:1.4}
+#ibar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:14px;right:14px;display:flex;gap:6px}
+#ibar i{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden}
+#ibar i b{display:block;height:100%;width:0;background:#fff}
+#ibar i.d b{width:100%}
+#ibar i.a b{animation:fill 3.5s linear forwards}
+#skip{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);background:rgba(255,255,255,.22)}
+@keyframes fill{to{width:100%}}
+@keyframes fin{from{opacity:0;transform:translateY(20px)}}
+@keyframes bob{50%{transform:translateY(-12px) scale(1.06)}}
+</style>
+</head>
+<body>
+<div id="main"></div>
+<nav id="nav"><button id="t-amis" onclick="go('amis')">👥 Amis</button><button id="t-ajout" onclick="go('ajout')">➕ Ajouter</button><button id="t-moi" onclick="go('moi')">👤 Profil</button></nav>
+<div id="call"><video id="lv" playsinline muted autoplay style="display:none"></video><div class="av" id="cav"></div><h2 id="cnm" style="margin:0"></h2><div id="cst"></div>
+<div class="row" style="gap:14px"><button class="ic l" id="mu" onclick="mute()" style="width:54px;height:54px">🎤</button><button class="ic l" id="cm" onclick="cam()" style="width:54px;height:54px">📷</button><button class="r" onclick="hang()" style="padding:16px 26px;border-radius:40px">📵 Raccrocher</button></div></div>
+<div id="toast"></div>
+<div id="intro" onclick="introNext()"><div id="ibar"></div><div id="isc"></div><button id="skip" onclick="event.stopPropagation();introEnd()">Passer ⏭</button></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let S={me:null,friends:[],msgs:{},unread:{}},tab="amis",chat=null,R=null,RC=0,RT=null,vs=null,callT=null,callS=null,ringT=null,draft="",typing={},rmc=null,CC=null,CV=0,secs=0,au=null;
+try{S=Object.assign(S,JSON.parse(localStorage.getItem("amis")||"{}"))}catch(e){}
+function save(){try{localStorage.setItem("amis",JSON.stringify(S))}catch(e){toast("Stockage plein : supprime des vieux messages")}}
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none",2800)}
+function genCode(){const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let c="";for(let i=0;i<6;i++)c+=a[Math.floor(Math.random()*a.length)];return c}
+function ft(t){const d=new Date(t);return d.toDateString()==new Date().toDateString()?d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):d.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}
+function fm(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+function fr(c){return S.friends.find(f=>f.code==c)}
+function last(c){return(S.msgs[c]||[]).filter(x=>x.d!="sys").pop()}
+function go(t,c){stopScan();if(c!=chat)draft="";tab=t;chat=c||null;if(t=="chat"){S.unread[c]=0;save()}render()}
+function render(){
+const tot=Object.values(S.unread).reduce((a,b)=>a+b,0);
+$("#nav").style.display=S.me?"flex":"none";
+$("#t-amis").innerHTML="👥 Amis"+(tot?' <b class="bd">'+tot+'</b>':"");
+["amis","ajout","moi"].forEach(k=>$("#t-"+k).className=(tab==k||(tab=="chat"&&k=="amis"))?"on":"");
+const m=$("#main");
+if(!S.me){if(!introDone)playIntro();m.innerHTML='<h1>👋 Bienvenue</h1><div class="card"><p>Choisis ton prénom. Un code ami et un QR code seront créés pour toi.</p><input id="nm" placeholder="Ton prénom" maxlength="20"><button onclick="start()" style="width:100%;margin-top:8px">Commencer</button></div>';return}
+({amis:vAmis,ajout:vAjout,moi:vMoi,chat:vChat})[tab](m)}
+function start(){const n=$("#nm").value.trim();if(!n)return toast("Entre ton prénom");S.me={name:n,code:genCode()};save();render()}
+function vAmis(m){
+let h='<h1>Mes amis</h1>';
+if(!S.friends.length)h+='<div class="card sm">Aucun ami pour l’instant. Va dans « Ajouter » pour scanner un QR code ou entrer un code ami. Tu ne peux appeler que tes amis.</div>';
+[...S.friends].sort((a,b)=>((last(b.code)||{}).t||0)-((last(a.code)||{}).t||0)).forEach(f=>{
+const l=last(f.code),u=S.unread[f.code]||0,c=f.code;
+const pv=l?(l.d=="out"?"Toi : ":"")+(l.x?l.x:"🎙️ Vocal · "+l.s+" s"):"Dis bonjour 👋";
+h+='<div class="card row" style="cursor:pointer" onclick="go(\'chat\',\''+c+'\')"><div class="av">'+esc(f.name[0].toUpperCase())+(c=="DEMO00"?'<i></i>':'')+'</div><div class="grow"><div class="nm">'+esc(f.name)+'</div><div class="sm pv">'+esc(pv)+'</div></div><div class="sm" style="text-align:right">'+(l?ft(l.t):"")+(u?'<br><b class="bd">'+u+'</b>':"")+'</div><button class="ic g" onclick="event.stopPropagation();call(\''+c+'\')">📞</button><button class="ic g" onclick="event.stopPropagation();call(\''+c+'\',1)">📹</button></div>'});
+h+='<p class="sm" style="text-align:center">Mode démo : appels et messages restent sur cet appareil.</p>';
+m.innerHTML=h}
+function vAjout(m){
+m.innerHTML='<h1>Ajouter un ami</h1><div class="card" style="text-align:center"><div class="sm">Mon code ami · '+esc(S.me.name)+'</div><div class="code">'+S.me.code+'</div><img class="qr" id="qr" alt="Mon QR code"><button class="l" onclick="copyC()">📋 Copier mon code</button></div>'+
+'<div class="card"><div class="nm">📷 Scanner le QR d’un ami</div><video id="vid" playsinline muted></video><button onclick="scan()" style="width:100%;margin-top:8px">Ouvrir la caméra</button></div>'+
+'<div class="card"><div class="nm">⌨️ Entrer un code ami</div><input id="ac" placeholder="Code (6 caractères)" maxlength="6" style="text-transform:uppercase"><input id="an" placeholder="Son prénom" maxlength="20"><button class="g" onclick="addFriend($(\'#ac\').value,$(\'#an\').value)" style="width:100%;margin-top:6px">Ajouter</button><button class="l" onclick="addFriend(\'DEMO00\',\'Ami test\')" style="width:100%;margin-top:6px">🧪 Ajouter un ami de test</button></div>';
+try{const q=qrcode(0,"M");q.addData("AMI|"+S.me.code+"|"+S.me.name);q.make();$("#qr").src=q.createDataURL(5,2)}catch(e){$("#qr").alt="QR indisponible"}}
+function vMoi(m){
+m.innerHTML='<h1>Mon profil</h1><div class="card"><div class="av" style="width:70px;height:70px;font-size:1.8rem;margin:0 auto 10px">'+esc(S.me.name[0].toUpperCase())+'</div><div class="sm">Mon prénom</div><input id="mn" value="'+esc(S.me.name)+'" maxlength="20"><button onclick="saveN()" style="width:100%;margin-top:6px">Enregistrer</button></div><div class="card" style="text-align:center"><div class="sm">Mon code ami</div><div class="code">'+S.me.code+'</div><div class="sm">'+S.friends.length+' ami'+(S.friends.length>1?'s':'')+'</div></div><button class="l" onclick="playIntro()" style="width:100%;margin-bottom:12px">▶️ Revoir la vidéo d’accueil</button><div class="card"><div class="nm">⚠️ Zone dangereuse</div><div class="sm" style="margin:6px 0 10px">Supprime ton compte, ton code ami, tes amis et tous tes messages sur cet appareil. Action définitive.</div><button class="r" id="rs" onclick="wipe()" style="width:100%">🗑️ Supprimer mon compte</button></div>'}
+function saveN(){const n=$("#mn").value.trim();if(!n)return toast("Entre un prénom");S.me.name=n;save();toast("Prénom enregistré ✅");render()}
+function wipe(){if(rmc!="all"){rmc="all";$("#rs").textContent="⚠️ Appuie encore pour confirmer la suppression";setTimeout(()=>{if(rmc=="all"){rmc=null;if($("#rs"))$("#rs").textContent="🗑️ Supprimer mon compte"}},6000);return}
+try{localStorage.removeItem("amis")}catch(e){}S={me:null,friends:[],msgs:{},unread:{}};rmc=null;tab="amis";introDone=false;toast("Compte supprimé");render()}
+function copyC(){try{navigator.clipboard.writeText(S.me.code).then(()=>toast("Code copié"),()=>toast("Copie impossible"))}catch(e){toast("Copie impossible")}}
+function addFriend(c,n){c=String(c).trim().toUpperCase();n=String(n).trim();
+if(!/^[A-Z0-9]{6}$/.test(c))return toast("Code invalide (6 caractères)");
+if(!n)return toast("Entre son prénom");
+if(c==S.me.code)return toast("C’est ton propre code !");
+if(fr(c))return toast("Déjà ton ami");
+S.friends.push({code:c,name:n.slice(0,20)});save();toast(n+" est maintenant ton ami ✅");
+if(c=="DEMO00")setTimeout(()=>addMsg(c,"in","",0,"👋 Salut ! Je suis ton ami de test. Écris-moi ou envoie un vocal, je te réponds !"),900);
+go("amis")}
+function handleQR(t){const p=String(t).split("|");if(p[0]!=="AMI"||p.length<3)return false;try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}addFriend(p[1],p.slice(2).join("|"));return true}
+async function scan(){
+try{vs=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}})}catch(e){return toast("Caméra non autorisée")}
+const v=$("#vid");v.srcObject=vs;v.style.display="block";await v.play();
+const c=document.createElement("canvas"),x=c.getContext("2d",{willReadFrequently:true});
+const bd=("BarcodeDetector" in window)?new BarcodeDetector({formats:["qr_code"]}):null;
+const loop=async()=>{if(!vs)return;
+if(v.videoWidth){c.width=v.videoWidth;c.height=v.videoHeight;x.drawImage(v,0,0);let t=null;
+try{if(bd){const r=await bd.detect(c);if(r[0])t=r[0].rawValue}else if(window.jsQR){const d=x.getImageData(0,0,c.width,c.height),r=jsQR(d.data,c.width,c.height);if(r)t=r.data}}catch(e){}
+if(t&&handleQR(t)){stopScan();return}}
+requestAnimationFrame(loop)};loop()}
+function stopScan(){if(vs){vs.getTracks().forEach(t=>t.stop());vs=null}}
+function vChat(m){
+const f=fr(chat);if(!f){go("amis");return}const c=f.code;
+let h='<div class="row" style="margin-bottom:10px"><button class="l ic" onclick="go(\'amis\')">←</button><div class="grow"><div class="nm">'+esc(f.name)+'</div><div class="sm">'+(typing[c]?"écrit…":(c=="DEMO00"?"🟢 en ligne":"ami"))+'</div></div><button class="ic g" onclick="call(\''+c+'\')">📞</button><button class="ic g" onclick="call(\''+c+'\',1)">📹</button><button class="ic l" onclick="rmF(\''+c+'\')">🗑️</button></div><div id="ml">';
+(S.msgs[c]||[]).forEach((x,i)=>{
+if(x.d=="sys"){h+='<div class="sys">'+esc(x.x)+' · '+ft(x.t)+'</div>';return}
+h+='<div class="msg '+x.d+'"><div>'+(x.x?'<div class="tx">'+esc(x.x)+'</div>':'<audio controls preload="none" src="'+x.u+'"></audio>')+'<div class="sm">'+(x.d=="out"?"Moi":esc(f.name))+' · '+(x.x?'':x.s+' s · ')+ft(x.t)+'<span class="dl" onclick="delM(\''+c+'\','+i+')">✕</span></div></div></div>'});
+h+='</div><div id="emo" class="emo"></div><div class="row" style="margin-top:12px"><button class="ic l" onclick="tgEmo()">😊</button><input id="tin" placeholder="Écrire un message…" maxlength="500" oninput="draft=this.value" onkeydown="if(event.key==\'Enter\')sendT(\''+c+'\')"><button class="ic" onclick="sendT(\''+c+'\')">➤</button><button id="rcx" class="ic r" style="display:none" onclick="cancelRec()">✖</button><button id="rec" class="ic" onclick="rec(\''+c+'\')">🎙️</button></div><p class="sm" style="text-align:center" id="rh">Écris, ajoute un emoji ou touche 🎙️ pour un vocal</p>';
+m.innerHTML=h;$("#tin").value=draft;if(R)recUI();window.scrollTo(0,document.body.scrollHeight)}
+const EM=["😀","😂","😍","🥰","😎","🥺","😭","😡","👍","👋","🙏","👏","💪","🙌","❤️","💕","🔥","🎉","🎁","🎄","🎅","⭐","✨","😴","🤔","😅","😉","😊","🤣","😘","😱","🍕","⚽","🎮","🎵","🌈","🐶","🐱","☀️","🚀"];
+function tgEmo(){const e=$("#emo");if(e.style.display=="grid"){e.style.display="none";return}e.style.display="grid";e.innerHTML=EM.map(x=>'<span onclick="addE(this.textContent)">'+x+'</span>').join("")}
+function addE(x){const i=$("#tin");i.value+=x;draft=i.value;i.focus()}
+function sendT(c){const i=$("#tin"),t=i.value.trim();if(!t)return;draft="";i.value="";addMsg(c,"out","",0,t)}
+function delM(c,i){S.msgs[c].splice(i,1);save();render()}
+function rmF(c){if(rmc!=c){rmc=c;toast("Appuie encore sur 🗑️ pour supprimer cet ami");setTimeout(()=>{if(rmc==c)rmc=null},3000);return}
+rmc=null;S.friends=S.friends.filter(f=>f.code!=c);delete S.msgs[c];delete S.unread[c];save();toast("Ami supprimé");go("amis")}
+function addMsg(c,d,u,s,x){(S.msgs[c]=S.msgs[c]||[]).push({d,u,s,x,t:Date.now()});
+if(d=="in"&&!(tab=="chat"&&chat==c)){S.unread[c]=(S.unread[c]||0)+1;try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}const f=fr(c);if(f)toast("💬 "+f.name+" : "+(x||"🎙️ message vocal"))}
+save();render();
+if(d=="out"&&c=="DEMO00"){typing[c]=1;render();const A=["😄 Haha, trop bien !","Ok, je t’écoute 👂","Super idée 👍","Moi aussi ! ❤️","Dis-m’en plus 😮"];
+setTimeout(()=>{typing[c]=0;addMsg(c,"in",x?"":u,x?0:s,x?A[Math.floor(Math.random()*A.length)]:undefined)},1600)}}
+const IS=[["👋","Bienvenue sur Amis Call","Un endroit rien qu’à toi et tes amis pour discuter et s’appeler."],["📷","Ajoute tes amis","Scanne leur QR code ou entre leur code ami. Chacun a le sien."],["📞","Appels audio et vidéo","Envoie autant de messages vocaux et d’emojis que tu veux 🎙️😄"],["🔒","Seulement tes amis","Personne d’autre ne peut t’appeler. Tu gardes le contrôle."]];
+let ii=0,iT=null,introDone=false;
+function playIntro(){introDone=true;ii=0;$("#intro").className="on";showI()}
+function showI(){clearTimeout(iT);const s=IS[ii];
+$("#ibar").innerHTML=IS.map((_,k)=>'<i class="'+(k<ii?'d':k==ii?'a':'')+'"><b></b></i>').join("");
+$("#isc").innerHTML='<div class="sc"><div class="big">'+s[0]+'</div><h2>'+s[1]+'</h2><p>'+s[2]+'</p></div>';
+$("#skip").textContent=ii==IS.length-1?"C’est parti 🚀":"Passer ⏭";
+iT=setTimeout(introNext,3500)}
+function introNext(){ii++;if(ii>=IS.length){introEnd();return}showI()}
+function introEnd(){clearTimeout(iT);$("#intro").className=""}
+function recUI(){$("#rec").className="ic on";$("#rec").textContent="⏹️";$("#rcx").style.display=""}
+async function rec(c){
+if(R){RC=0;R.stop();return}
+let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return toast("Micro non autorisé")}
+const ch=[],t0=Date.now();R=new MediaRecorder(st);const mt=R.mimeType;RC=0;
+R.ondataavailable=e=>ch.push(e.data);
+R.onstop=()=>{clearInterval(RT);st.getTracks().forEach(t=>t.stop());R=null;if(RC){render();return}const s=Math.max(1,Math.round((Date.now()-t0)/1000));const r=new FileReader();r.onload=()=>addMsg(c,"out",r.result,s);r.readAsDataURL(new Blob(ch,{type:mt}))};
+R.start();recUI();RT=setInterval(()=>{const e=Math.round((Date.now()-t0)/1000);if($("#rh"))$("#rh").textContent="🔴 Enregistrement… "+e+" s (max 60)";if(e>=60&&R)R.stop()},400)}
+function cancelRec(){if(R){RC=1;R.stop()}}
+function beep(){try{au=au||new AudioContext();const o=au.createOscillator(),g=au.createGain();o.frequency.value=440;g.gain.value=.12;o.connect(g);g.connect(au.destination);o.start();o.stop(au.currentTime+.35)}catch(e){}}
+async function call(c,v){
+const f=fr(c);if(!f)return toast("Tu peux appeler seulement tes amis");
+CC=c;CV=v?1:0;secs=0;
+$("#cav").textContent=f.name[0].toUpperCase();$("#cnm").textContent=f.name;$("#cst").textContent=v?"Appel vidéo…":"Appel en cours…";$("#call").className="on";
+$("#mu").textContent="🎤";$("#cm").textContent="📷";$("#cm").style.display=v?"":"none";
+try{callS=await navigator.mediaDevices.getUserMedia(v?{audio:true,video:{facingMode:"user"}}:{audio:true})}catch(e){if(v)toast("Caméra non autorisée")}
+const lv=$("#lv");if(v&&callS){lv.srcObject=callS;lv.style.display="block"}else lv.style.display="none";
+beep();ringT=setInterval(beep,1500);
+setTimeout(()=>{if(CC!=c)return;clearInterval(ringT);$("#cst").textContent="Connecté · 00:00";callT=setInterval(()=>{secs++;$("#cst").textContent="Connecté · "+fm(secs)},1000)},2500)}
+function mute(){const t=callS&&callS.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;$("#mu").textContent=t.enabled?"🎤":"🔇"}
+function cam(){const t=callS&&callS.getVideoTracks()[0];if(!t)return;t.enabled=!t.enabled;$("#cm").textContent=t.enabled?"📷":"🚫"}
+function hang(){clearInterval(ringT);clearInterval(callT);$("#lv").srcObject=null;if(callS){callS.getTracks().forEach(t=>t.stop());callS=null}
+const c=CC;CC=null;$("#call").className="";
+if(c)addMsg(c,"sys","",0,(CV?"📹 Appel vidéo":"📞 Appel")+(secs?" · "+fm(secs):" · manqué"));secs=0}
+render();
+</script>
+</body>
+</html>

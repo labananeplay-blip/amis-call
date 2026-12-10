@@ -1,0 +1,13 @@
+AMIS CALL - projet Android (Capacitor)
+
+OBTENIR L'APK SANS RIEN INSTALLER (GitHub) :
+1. Creez un compte gratuit sur github.com puis un nouveau depot (bouton "New").
+2. Dezippez ce dossier, puis sur la page du depot : "uploading an existing file" et
+   glissez TOUT le contenu du dossier (y compris le dossier .github) puis "Commit".
+3. Onglet "Actions" > "Build APK" > attendez ~5 minutes (rond vert).
+4. Cliquez sur l'execution terminee > "Artifacts" > amis-call-apk > telechargez le zip,
+   ouvrez-le : app-debug.apk.
+5. Envoyez l'APK sur le telephone, ouvrez-le et autorisez "sources inconnues".
+
+SUR PC avec Android Studio : npm install, npx cap sync android, npx cap open android,
+puis Build > Build APK(s).
